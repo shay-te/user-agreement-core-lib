@@ -19,36 +19,21 @@ class AgreementDocumentService(Service):
 
     @ResultToDict()
     def agree(self, user_id: int, document_name: str, language: str):
-        existing = self._user_agreement_document_da.get_agreed_document_by_name(user_id=user_id,document_name= document_name, language=language)
-
-        doc_id = None
-        if existing:
-            if existing.is_agreed:
-                return existing
-            doc_id = existing.agreement_document_id
-        else:
-            doc = self._agreement_document_da.get_latest_version(document_name, language)
-            doc_id = doc.id
-
-        self._user_agreement_document_da.delete(user_id, doc_id)
-        return self._user_agreement_document_da.set_agreement(user_id, doc_id, True)
-
+        return self._set_answer(user_id, document_name, language, True)
 
     @ResultToDict()
     def disagree(self, user_id: int, document_name: str, language: str):
+        return self._set_answer(user_id, document_name, language, False)
+
+    def _set_answer(self, user_id: int, document_name: str, language: str, is_agreed: bool):
+        # The answer is to the latest version; an answer to an older version stays as its own record.
+        doc = self._agreement_document_da.get_latest_version(document_name, language)
         existing = self._user_agreement_document_da.get_agreed_document_by_name(user_id=user_id, document_name=document_name, language=language)
+        if existing and existing.agreement_document_id == doc.id and existing.is_agreed == is_agreed:
+            return existing
 
-        doc_id = None
-        if existing:
-            if not existing.is_agreed:
-                return existing
-            doc_id = existing.agreement_document_id
-        else:
-            doc = self._agreement_document_da.get_latest_version(document_name, language)
-            doc_id = doc.id
-
-        self._user_agreement_document_da.delete(user_id, doc_id)
-        return self._user_agreement_document_da.set_agreement(user_id, doc_id, False)
+        self._user_agreement_document_da.delete(user_id, doc.id)
+        return self._user_agreement_document_da.set_agreement(user_id, doc.id, is_agreed)
 
 
     @ResultToDict()
